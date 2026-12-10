@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pos Gerbang Live</title>
+<meta name="claude:search" content="Prototipe live interaktif 3D di browser: penonton mengetik komentar, masuk antrean, lalu penjaga gerbang berblok 3D membalas dan menerbitkan kartu pass. Mirip game live TikTok bergaya Roblox atau checkpoint kota malam hari.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--card:#fff8e6;--ink:#1b2340;--gold:#e8a923;--navy:#1b2340;--sub:#0d1226cc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#2a2f4d;--ink:#fff3d6;--navy:#0d1226}}
+:root[data-theme="dark"]{--card:#2a2f4d;--ink:#fff3d6;--navy:#0d1226}
+html,body{height:100%;margin:0;background:#0d1226;font-family:"Trebuchet MS",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:env(safe-area-inset-top,0px) 10px env(safe-area-inset-bottom,0px)}
+.pill{background:var(--sub);color:#fff;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700}
+#top{display:flex;justify-content:space-between;margin-top:8px}
+#pass{background:var(--card);color:var(--ink);border:3px solid var(--gold);border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;gap:10px;align-items:center;transition:opacity .3s;opacity:0}
+#pass.on{opacity:1}
+#face{width:46px;height:46px;border-radius:8px;background:#f2c48d;border:2px solid var(--ink);flex:none;display:grid;place-items:center;font-size:24px}
+#pass b{display:block;font-size:17px}
+#pass small{display:block;opacity:.8;font-size:13px}
+#stamp{margin-left:auto;font-weight:900;font-size:13px;color:#1f8a4c;border:2px solid #1f8a4c;border-radius:6px;padding:2px 6px;transform:rotate(-8deg);display:none}
+#stamp.on{display:block}#stamp.no{color:#d23a3a;border-color:#d23a3a}#buk{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) rotate(-8deg);font-size:72px;font-weight:900;color:#ffd36a;-webkit-text-stroke:3px #1b2340;display:none;pointer-events:none}#buk.on{display:block}
+#bottom{display:flex;flex-direction:column;gap:8px;pointer-events:auto;margin-bottom:6px}
+#sub{background:var(--sub);color:#fff;border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.35;min-height:22px;text-align:center}
+#form{display:flex;gap:6px}
+#form input{font:inherit;font-size:16px;border-radius:10px;border:2px solid var(--gold);padding:9px;background:var(--card);color:var(--ink);min-width:0}
+#nm{width:28%}#tx{flex:1}
+button{font:inherit;font-weight:800;border:0;border-radius:10px;background:var(--gold);color:#1b2340;padding:0 14px;cursor:pointer}
+#tools{display:flex;gap:10px;align-items:center;color:#fff;font-size:12px}
+#tools button{font-size:12px;padding:6px 10px}
+body.live #form,body.live #tools{display:none}
+@media (min-aspect-ratio:1/1){#ui{padding-left:28px;padding-right:28px}#pass{max-width:460px;padding:14px 16px}#pass b{font-size:22px}#pass small{font-size:16px}#face{width:60px;height:60px;font-size:32px}#bottom{width:min(1000px,100%);align-self:center}#sub{font-size:clamp(18px,2.6vw,34px);padding:14px 20px}.pill{font-size:17px;padding:7px 16px}#buk{font-size:120px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="buk">BUK!</div>
+<div id="ui">
+  <div>
+    <div id="top"><span class="pill" id="q">Antrean: 0</span><span class="pill">Pos Darksystem</span></div>
+    <div id="pass"><div id="face">🙂</div><div><b id="pn">-</b><small id="pr">-</small><small id="pl">-</small></div><span id="stamp">DITERIMA</span></div>
+  </div>
+  <div id="bottom">
+    <div id="sub">Ketik komentar di bawah untuk masuk antrean.</div>
+    <div id="tools"><label><input type="checkbox" id="vo"> Suara</label><button id="dm" type="button">+5 antrean dummy</button><button id="jn" type="button">+ join dummy</button></div>
+    <div id="form"><input id="nm" placeholder="Nama" maxlength="14"><input id="tx" placeholder="Aku mau jadi..." maxlength="80"><button id="go" type="button">Kirim</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+if(location.hash==="#live"){document.body.classList.add("live");$("vo").checked=true}
+window.addComment=(n,m)=>add(n,m);
+const cv=$("c"),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+const S=new THREE.Scene();S.background=new THREE.Color(0x141a3a);S.fog=new THREE.Fog(0x141a3a,10,26);
+const C=new THREE.PerspectiveCamera(42,1,.1,60);C.position.set(0,2.3,7.6);C.lookAt(0,1.7,0);
+S.add(new THREE.HemisphereLight(0x9fb0ff,0x2a2038,.9));
+const sun=new THREE.DirectionalLight(0xfff0cc,.8);sun.position.set(3,6,5);S.add(sun);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+function box(w,h,d,c,x,y,z,p){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);(p||S).add(m);return m}
+// jalan, trotoar, gedung, lampu
+box(40,.2,30,0x2b2f45,0,-.1,-6);box(40,.3,3,0x8c8a9a,0,0,1.8);
+[-9,-5,5,9].forEach((x,i)=>{box(3.4,5+i%2*3,3,[0x3a3f6b,0x4a3f6b][i%2],x,3,-8);});
+[-4,4.6].forEach(x=>{box(.12,3.6,.12,0x333,x,1.8,-1.5);box(.5,.5,.5,0xffe39a,x,3.7,-1.5)});
+const moon=new THREE.Mesh(new THREE.SphereGeometry(.7,16,16),new THREE.MeshBasicMaterial({color:0xfff6d6}));moon.position.set(-3,6.5,-12);S.add(moon);
+// meja dengan tulisan
+const t=document.createElement("canvas");t.width=512;t.height=128;const g=t.getContext("2d");
+g.fillStyle="#1b2a6b";g.fillRect(0,0,512,128);g.fillStyle="#ffd36a";const T0="POS DARKSYSTEM";let fs=60;do{g.font="bold "+fs+"px Trebuchet MS";fs-=2}while(g.measureText(T0).width>430);g.textAlign="center";g.fillText(T0,256,82);
+const desk=box(2.6,1.1,.9,0x1b2a6b,1.3,.7,.9);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(t)}));sign.position.set(1.3,.7,1.36);S.add(sign);
+box(2.8,.12,1.1,0x7a5a3a,1.3,1.3,.9);
+// karakter blok
+function mk(shirt,hat){const G=new THREE.Group();
+ box(.28,.7,.3,0x2d3250,-.17,.35,0,G);box(.28,.7,.3,0x2d3250,.17,.35,0,G);
+ box(.7,.8,.4,shirt,0,1.1,0,G);
+ const aL=box(.25,.75,.28,shirt,-.5,1.1,0,G),aR=box(.25,.75,.28,shirt,.5,1.1,0,G);
+ const head=box(.62,.62,.6,0xf2c48d,0,1.8,0,G);
+ box(.08,.1,.02,0x222,-.15,.05,.31,head);box(.08,.1,.02,0x222,.15,.05,.31,head);
+ const mouth=box(.2,.05,.02,0x5a2020,0,-.17,.31,head);
+ if(hat){box(.7,.22,.66,0x1d2347,0,.4,0,head);box(.7,.05,.3,0x111,0,.3,.4,head)}
+ G.user={aL,aR,head,mouth};S.add(G);return G}
+const duke=mk(0x2a3a8a,true);duke.position.set(1.3,0,0);duke.rotation.y=-.45;
+const ap=mk(0xdd5544,false);ap.position.set(-9,0,.9);ap.rotation.y=1.3;
+const cols=[0xdd5544,0x44aa66,0xe8a923,0x7a55cc,0x2a9ad0,0xcc4488];
+// logika
+const Q=[],names=["Rani","Budi","Dark Angel","Sinta","Aldi","Mega","Jajang","Putri","Eko"];
+const roles=[[/tentara|prajurit|baris|upacara/i,"Komandan Upacara","🪖","Tentara? Baik, {n}, siap-siap baris dulu dan jangan lupa sarapan sebelum apel pagi."],
+[/dokter|nakes|perawat/i,"Petugas Kesehatan","🩺","Dokter ya, {n}. Bagus, warga sini banyak yang butuh vitamin. Silakan masuk."],
+[/koki|masak|makan|chef/i,"Juru Masak Kota","🍳","Mau masak, {n}? Dapur umum kami kekurangan tangan. Selamat bertugas."],
+[/polisi|jaga|satpam/i,"Penjaga Gerbang","🛡️","Wah, saingan saya, {n}. Boleh, tapi topi saya jangan diambil ya."],
+[/artis|penyanyi|musik|sing/i,"Penghibur Alun-alun","🎤","Penyanyi, {n}? Alun-alun lagi sepi. Silakan masuk dan jangan fals."]];
+let busy=false,tx=-9,say="",fl=false;
+const bag=new Map();const pick=a=>{let b=bag.get(a);if(!b||!b.length){b=a.map((_,i)=>i).sort(()=>Math.random()-.5);bag.set(a,b)}return a[b.pop()]};
+const RL=[[/tentara|prajurit|upacara/i,"Komandan Upacara","🪖",["Tentara? Baik, {n}. Tapi hati-hati, di sini yang ditembak cuma tagihan listrik.","Siap, Komandan {n}! Tugas pertama: pastikan tidak ada yang antre gorengan tanpa saya."]],
+[/dokter|nakes|perawat/i,"Petugas Kesehatan","🩺",["Dokter ya? Tolong periksa saya, {n}. Seminggu jaga gerbang tapi masih jomblo. Itu penyakit apa?","Silakan, {n}. Obat favorit kota ini: istirahat, air putih, dan jangan baca komentar netizen."]],
+[/koki|masak|chef|makan/i,"Juru Masak Kota","🍳",["Koki? Mantap, {n}! Syaratnya: nasi goreng harus enak, kalau hambar kamu jadi bahan sup.","Diterima, {n}. Tapi jangan masak pakai bumbu perasaan, nanti perutku patah hati."]],
+[/polisi|satpam|jaga/i,"Penjaga Gerbang Cadangan","🛡️",["Mau jadi polisi? Tugas pertama, {n}: cari topi saya yang hilang. Eh, ini di kepala saya.","Siap, {n}. Ingat: jaga kota, tilang yang salah, bagi-bagi bakwan."]],
+[/artis|penyanyi|musik|nyanyi/i,"Penghibur Alun-alun","🎤",["Penyanyi? Silakan, {n}. Tapi kalau fals, denda lima gorengan.","Semoga suaramu merdu, {n}. Kemarin ada yang nyanyi sampai ayam tetangga mogok bertelur."]]];
+const GEN=["{j}? Hmm, saya cek buku besar: ternyata kota ini memang kurang {j}. Masuk, {n}, tapi jangan pegang topi saya.","Cita-citamu {j}, tapi KTP-mu belum dicetak. Ya sudah, stempel dulu, urusan administrasi sambil makan gorengan.","Permohonan jadi {j} disetujui, {n}, dengan syarat tiap Jumat traktir Pak Duke bakwan.","{n}, 12 tahun jaga gerbang, baru kali ini ada yang mau jadi {j}. Masuk sana sebelum saya terharu.","{j} ya? Baiklah. Kalau kota ini kebakaran, kamu yang pertama saya panggil. Silakan lewat."];
+const NO=["{n}, “{m}” itu bukan cita-cita, itu mimpi habis makan mi jam dua pagi. Sini, hadiah dulu!","Permohonan {n} ditolak. Alasannya: saya pusing bacanya. Hadiah perpisahan dari kota!","Hmm, {m}? Maaf, formulir ini hanya menerima hal yang ada di dunia. Silakan terbang.","{n}, kamu kira ini warung? Tidak masuk akal! Terima kasih telah memilih tinju kami.","Saya sudah sabar, {n}. Tapi “{m}” melewati batas kewarasan kota. BUK dulu ya."];
+function judge(p){const m=p.m,n=p.n,jm=m.match(/jadi\s+(.+)/i),j=(jm?jm[1]:m).replace(/[.!?]+$/,"").slice(0,30);
+ const s=m.replace(/\s/g,"");
+ const bad=!/[a-z]/i.test(m)||!/[aiueo]/i.test(s)||/(.)\1{4,}/i.test(m)||/asdf|qwer|zxcv|hjkl/i.test(m)||/tuhan|dewa|alien|naga|matahari|presiden (dunia|semesta)|raja (dunia|alam)|hantu|pocong|kuntilanak|iblis|kentang raksasa/i.test(m);
+ if(bad)return{no:1,r:[0,"Ditolak","🤕"],line:pick(NO).replace(/{n}/g,n).replace(/{m}/g,m.slice(0,25))};
+ const k=RL.find(x=>x[0].test(m));
+ if(k)return{r:[0,k[1],k[2]],line:pick(k[3]).replace(/{n}/g,n)};
+ return{r:[0,"Ahli "+j.split(" ").slice(0,2).join(" "),"😎"],line:pick(GEN).replace(/{n}/g,n).replace(/{j}/g,j)}}
+async function punch(){const a=duke.user.aR;duke.rotation.y=-1.3;a.position.set(.5,1.3,.4);a.rotation.x=-1.5;await sleep(350);$("buk").classList.add("on");sfxPunch();$("sub").textContent="Duke meninju. Penonton terbang keluar kota.";fl=true;sfxWhoosh();await sleep(1000);fl=false;$("buk").classList.remove("on");duke.rotation.y=-.45;a.position.set(.5,1.1,0);a.rotation.x=0}
+function upd(){$("q").textContent="Antrean: "+Q.length}
+function add(n,m){if(!m.trim())return;Q.push({n:n.trim()||names[Math.random()*names.length|0],m:m.trim()});upd();if(!busy)next()}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function type(s){return new Promise(async r=>{say=s;for(let i=0;i<=s.length;i++){$("sub").textContent=s.slice(0,i);await sleep(55)}r()})}
+async function next(){if(!Q.length){busy=false;$("sub").textContent="Antrean kosong. Ayo komentar!";return}
+ busy=true;const p=Q.shift();upd();
+ ap.children[2].material.color.setHex(cols[Math.random()*cols.length|0]);
+ $("pass").classList.remove("on");$("stamp").classList.remove("on");
+ tx=-1.1;await sleep(2200);ap.rotation.y=.5;
+ $("pn").textContent=p.n;$("pr").textContent="Alasan: “"+p.m+"”";$("pl").textContent="Menunggu pemeriksaan…";$("face").textContent="❓";$("pass").classList.add("on");
+ $("sub").textContent=p.n+": "+p.m;await sleep(2800);
+ const v=judge(p);let r=v.r;
+ $("pl").textContent=v.no?"Status: ditolak":"Peran: "+r[1];$("face").textContent=r[2];
+ const line=v.line;
+ if($("vo").checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(line);u.lang="id-ID";u.rate=.9;speechSynthesis.speak(u)}
+ await type(line);$("stamp").textContent=v.no?"DITOLAK":"DITERIMA";$("stamp").classList.toggle("no",!!v.no);$("stamp").classList.add("on");await sleep(v.no?500:120);if(v.no)await punch();
+ if(!v.no){ap.rotation.y=1.3;tx=9;sfxWhoosh();await sleep(2200)}ap.position.set(-9,0,.9);ap.rotation.set(0,1.3,0);tx=-9;next()}
+$("go").onclick=()=>{add($("nm").value,$("tx").value);$("tx").value=""};
+$("tx").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
+$("dm").onclick=()=>{const d=["aku mau jadi tentara","aku mau jadi dokter","aku mau jadi koki","aku mau jadi penyanyi","aku mau jadi polisi","cuma lewat"];for(let i=0;i<5;i++)add(names[Math.random()*names.length|0],d[Math.random()*d.length|0])};
+// sfx sintetis (tanpa file)
+const AC=window.AudioContext||window.webkitAudioContext;let ac;
+function A(){if(!ac)ac=new AC();if(ac.state==="suspended")ac.resume();return ac}
+addEventListener("pointerdown",()=>{try{A()}catch(e){}});
+function noise(a,sec){const b=a.createBuffer(1,a.sampleRate*sec,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=a.createBufferSource();s.buffer=b;return s}
+function sfxWhoosh(){try{const a=A(),t=a.currentTime,s=noise(a,.8),f=a.createBiquadFilter(),g=a.createGain();f.type="bandpass";f.Q.value=1.2;f.frequency.setValueAtTime(250,t);f.frequency.exponentialRampToValueAtTime(3000,t+.55);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.45,t+.2);g.gain.exponentialRampToValueAtTime(.001,t+.75);s.connect(f);f.connect(g);g.connect(a.destination);s.start(t)}catch(e){}}
+function sfxPunch(){try{const a=A(),t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(40,t+.28);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.35);const n=noise(a,.12),h=a.createBiquadFilter(),q=a.createGain();h.type="highpass";h.frequency.value=900;q.gain.setValueAtTime(.6,t);q.gain.exponentialRampToValueAtTime(.001,t+.1);n.connect(h);h.connect(q);q.connect(a.destination);n.start(t)}catch(e){}}
+// penonton baru join: lewat di belakang, masuk ke kiri, lenyap
+const J=[];
+function tag(name){const c=document.createElement("canvas");c.width=320;c.height=110;const x=c.getContext("2d");x.fillStyle="rgba(13,18,38,.85)";x.beginPath();if(x.roundRect)x.roundRect(4,4,312,102,22);else x.rect(4,4,312,102);x.fill();x.fillStyle="#fff";x.textAlign="center";x.font="bold 40px Trebuchet MS";x.fillText(name,160,52);x.fillStyle="#7dffa8";x.font="bold 30px Trebuchet MS";x.fillText("joined",160,90);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));s.scale.set(1.7,.58,1);s.position.y=2.75;s.renderOrder=9;return s}
+function addJoin(n){if(J.length>10)return;n=String(n||"Penonton").trim().slice(0,12);const g=mk(pick(cols),false);g.position.set(7+Math.random()*1.5,0,-1.1-Math.random()*.5);g.rotation.y=-1.3;const s=tag(n);g.add(s);J.push({g,s,st:0,k:1})}
+function joinTick(){for(let i=J.length-1;i>=0;i--){const o=J[i],g=o.g;if(o.st===0){g.position.x-=still?.06:.035;const w=still?0:Math.sin(T*6)*.5;g.user.aL.rotation.x=w;g.user.aR.rotation.x=-w;if(g.position.x<-3.4)o.st=1}else{o.k-=.03;g.scale.setScalar(Math.max(o.k,.01));o.s.material.opacity=Math.max(o.k,0);if(o.k<=0){S.remove(g);J.splice(i,1)}}}}
+window.addJoin=addJoin;
+$("jn").onclick=()=>addJoin(pick(names));
+// animasi
+function size(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,h,false);C.aspect=w/h;C.fov=w/h<.8?60:42;C.position.z=w/h>1?6.4:7.6;C.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let T=0;
+(function loop(){requestAnimationFrame(loop);T+=.05;
+ if(fl){ap.position.x-=.4;ap.position.y+=.12;ap.rotation.z+=.35;tx=ap.position.x}
+ const d=tx-ap.position.x;ap.position.x+=d*.05;const w=Math.abs(d)>.3&&!still?Math.sin(T*6)*.5:0;
+ ap.children[3].rotation.x=w;ap.children[4].rotation.x=-w;
+ duke.position.y=still?0:Math.sin(T)*.02;joinTick();
+ const talking=$("sub").textContent.length<say.length&&say!=="";
+ duke.user.mouth.scale.y=talking?(1+Math.abs(Math.sin(T*9))*3):1;
+ duke.user.head.rotation.y=Math.sin(T*.5)*.12;
+ R.render(S,C)})();
+// === Sambungan IndoFinity (WebSocket lokal) ===
+const WS_URL=new URLSearchParams(location.search).get("ws")||"ws://localhost:62024";
+const dbg=document.createElement("div");dbg.id="dbg";dbg.style.cssText="position:fixed;left:8px;top:8px;z-index:9;font:12px monospace;color:#fff;background:#000a;padding:3px 8px;border-radius:6px;pointer-events:none";document.body.appendChild(dbg);
+if(location.hash==="#live")dbg.style.display="none";
+function who(d){const u=d.user||{};return d.nickname||d.uniqueId||u.nickname||u.uniqueId||"Penonton"}
+function conn(){let w;try{w=new WebSocket(WS_URL)}catch(e){dbg.textContent="WS gagal";return setTimeout(conn,3000)}
+ w.onopen=()=>dbg.textContent="IndoFinity: tersambung";
+ w.onclose=()=>{dbg.textContent="IndoFinity: terputus, mencoba lagi…";setTimeout(conn,3000)};
+ w.onerror=()=>{};
+ w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+  const d=m.data||{};
+  if(m.event==="chat"){const t=d.comment||d.text||"";if(t)add(who(d),t)}
+  else if(m.event==="member"||m.event==="join"){addJoin(who(d))}
+  console.log("IndoFinity:",m.event,d)}}
+conn();
+</script>
+</body>
+</html>
