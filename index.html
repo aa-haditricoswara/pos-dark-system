@@ -30,7 +30,7 @@ button{font:inherit;font-weight:800;border:0;border-radius:10px;background:var(-
 #tools{display:flex;gap:10px;align-items:center;color:#fff;font-size:12px}
 #tools button{font-size:12px;padding:6px 10px}
 body.live #form,body.live #tools{display:none}
-@media (min-aspect-ratio:1/1){#ui{padding-left:28px;padding-right:28px}#pass{max-width:460px;padding:14px 16px}#pass b{font-size:22px}#pass small{font-size:16px}#face{width:60px;height:60px;font-size:32px}#bottom{width:min(1000px,100%);align-self:center}#sub{font-size:clamp(18px,2.6vw,34px);padding:14px 20px}.pill{font-size:17px;padding:7px 16px}#buk{font-size:120px}}
+@media all{#ui{padding-left:28px;padding-right:28px}#pass{max-width:460px;padding:14px 16px}#pass b{font-size:22px}#pass small{font-size:16px}#face{width:60px;height:60px;font-size:32px}#bottom{width:min(1000px,100%);align-self:center}#sub{font-size:clamp(18px,2.6vw,34px);padding:14px 20px}.pill{font-size:17px;padding:7px 16px}#buk{font-size:120px}}
 </style>
 </head>
 <body>
@@ -42,7 +42,7 @@ body.live #form,body.live #tools{display:none}
   </div>
   <div id="bottom">
     <div id="sub">Ketik komentar di bawah untuk masuk antrean.</div>
-    <div id="tools"><label><input type="checkbox" id="vo"> Suara</label><button id="dm" type="button">+5 antrean dummy</button><button id="jn" type="button">+ join dummy</button></div>
+    <div id="tools"><input type="checkbox" id="vo" checked hidden><button id="dm" type="button">+5 antrean dummy</button><button id="jn" type="button">+ join dummy</button></div>
     <div id="form"><input id="nm" placeholder="Nama" maxlength="14"><input id="tx" placeholder="Aku mau jadi..." maxlength="80"><button id="go" type="button">Kirim</button></div>
   </div>
 </div>
@@ -141,7 +141,7 @@ function joinTick(){for(let i=J.length-1;i>=0;i--){const o=J[i],g=o.g;if(o.st===
 window.addJoin=addJoin;
 $("jn").onclick=()=>addJoin(pick(names));
 // animasi
-function size(){const w=innerWidth,h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,h,false);C.aspect=w/h;C.fov=w/h<.8?60:42;C.position.z=w/h>1?6.4:7.6;C.updateProjectionMatrix()}
+function size(){const W=Math.min(innerWidth,innerHeight*16/9),w=W,h=W*9/16;for(const el of [cv,$("ui")]){el.style.inset="auto";el.style.left="50%";el.style.top="50%";el.style.width=w+"px";el.style.height=h+"px";el.style.transform="translate(-50%,-50%)"}R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,h,false);C.aspect=w/h;C.fov=w/h<.8?60:42;C.position.z=w/h>1?6.4:7.6;C.updateProjectionMatrix()}
 addEventListener("resize",size);size();
 const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
 let T=0;
