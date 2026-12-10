@@ -114,19 +114,20 @@ function upd(){$("q").textContent="Antrean: "+Q.length}
 function add(n,m,a){if(!m.trim())return;Q.push({n:n.trim()||names[Math.random()*names.length|0],m:m.trim(),a:a||""});upd();if(!busy)next()}
 function setFace(a){const f=$("face");f.style.backgroundImage=a?"url("+JSON.stringify(a)+")":"";f.style.backgroundSize="cover";f.style.backgroundPosition="center";f.textContent=a?"":"❓"}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function type(s){return new Promise(async r=>{say=s;for(let i=0;i<=s.length;i++){$("sub").textContent=s.slice(0,i);await sleep(45)}r()})}
+function type(s,ms){const dl=ms?Math.max(25,Math.min(80,ms/s.length)):45;return new Promise(async r=>{say=s;for(let i=0;i<=s.length;i++){$("sub").textContent=s.slice(0,i);await sleep(dl)}r()})}
 async function next(){if(!Q.length){busy=false;say="";$("sub").textContent="";$("hint").classList.remove("off");return}
  busy=true;$("hint").classList.add("off");const p=Q.shift();upd();
+ const pre=aiAnswer(p);const ca=fetchAudio(p.m.slice(0,160),"penonton");
  ap.children[2].material.color.setHex(cols[Math.random()*cols.length|0]);
  $("pass").classList.remove("on");$("stamp").classList.remove("on");
  tx=-1.1;await sleep(2200);ap.rotation.y=.5;
  $("pn").textContent=p.n;$("pr").textContent="Alasan: “"+p.m+"”";$("pl").textContent="Menunggu pemeriksaan…";setFace(p.a);$("pass").classList.add("on");
- $("sub").textContent=p.n+": "+p.m;await sleep(2800);
- const v=judge(p);let r=v.r;
+ $("sub").textContent=p.n+": "+p.m;await bacaKomentar(ca);
+ const v=await pre;let r=v.r;
  $("pl").textContent=(v.no?"Status: ditolak":"Peran: "+r[1])+" "+r[2];if(!p.a)$("face").textContent=r[2];
  const line=v.line;
- if($("vo").checked&&window.speechSynthesis){let u=new SpeechSynthesisUtterance(line);u.lang="id-ID";u.rate=1.15;const vs=speechSynthesis.getVoices().filter(x=>/^id/i.test(x.lang)),mv=vs.find(x=>/andika|ardi|rizki|pria|male/i.test(x.name)&&!/female|gadis|wanita/i.test(x.name));if(mv){u.voice=mv;u.pitch=.9}else if(vs[0]){u.voice=vs[0];u.pitch=.5}else{console.warn("Tidak ada suara bahasa Indonesia di perangkat ini; suara dilewati.");if(typeof dbg!=="undefined")dbg.textContent="Suara Indonesia tidak ada";u=null}if(u){console.log("suara:",u.voice&&u.voice.name);speechSynthesis.speak(u)}}
- await type(line);$("stamp").textContent=v.no?"DITOLAK":"DITERIMA";$("stamp").classList.toggle("no",!!v.no);$("stamp").classList.add("on");await sleep(v.no?500:120);if(v.no)await punch();
+ const dur=$("vo").checked?await speakV(v):0;
+ await type(line,dur);$("stamp").textContent=v.no?"DITOLAK":"DITERIMA";$("stamp").classList.toggle("no",!!v.no);$("stamp").classList.add("on");await sleep(v.no?500:120);if(v.no)await punch();
  if(!v.no){$("pass").classList.remove("on");ap.rotation.y=1.3;tx=9;sfxWhoosh();await sleep(2200)}ap.position.set(-9,0,.9);ap.rotation.set(0,1.3,0);tx=-9;next()}
 $("go").onclick=()=>{add($("nm").value,$("tx").value);$("tx").value=""};
 $("tx").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
@@ -160,6 +161,50 @@ let T=0;
  duke.user.mouth.scale.y=talking?(1+Math.abs(Math.sin(T*9))*3):1;
  duke.user.head.rotation.y=Math.sin(T*.5)*.12;
  R.render(S,C)})();
+
+// === Suara ElevenLabs lewat server lokal (suara_server.py) ===
+const TTS_BASE=new URLSearchParams(location.search).get("tts")||"http://127.0.0.1:8767";
+let TTS_OK=false,AI_OK=false;
+function pingTTS(){fetch(TTS_BASE+"/ping").then(r=>r.json()).then(j=>{TTS_OK=!!j.ok;AI_OK=!!j.ai}).catch(()=>{TTS_OK=false;AI_OK=false})}
+pingTTS();setInterval(pingTTS,10000);
+function browserSpeak(line){if(!window.speechSynthesis)return;let u=new SpeechSynthesisUtterance(line);u.lang="id-ID";u.rate=1.15;const vs=speechSynthesis.getVoices().filter(x=>/^id/i.test(x.lang)),mv=vs.find(x=>/andika|ardi|rizki|pria|male/i.test(x.name)&&!/female|gadis|wanita/i.test(x.name));if(mv){u.voice=mv;u.pitch=.9}else if(vs[0]){u.voice=vs[0];u.pitch=.5}else{console.warn("Tidak ada suara bahasa Indonesia di perangkat ini; suara dilewati.");if(typeof dbg!=="undefined")dbg.textContent="Suara Indonesia tidak ada";u=null}if(u){console.log("suara:",u.voice&&u.voice.name);speechSynthesis.speak(u)}}
+async function speak(line){
+ if(TTS_OK){try{
+  const r=await fetch(TTS_BASE+"/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:line})});
+  if(!r.ok)throw new Error("status "+r.status);
+  const a=new Audio(URL.createObjectURL(await r.blob()));
+  await new Promise(res=>{a.onloadedmetadata=res;a.onerror=res});
+  try{await a.play()}catch(e){console.warn("Audio diblokir browser:",e)}
+  console.log("suara: ElevenLabs");return (a.duration||0)*1000
+ }catch(e){console.warn("ElevenLabs gagal, pakai suara browser:",e)}}
+ browserSpeak(line);return 0}
+
+// === AI Gemini + suara edge-tts lewat otak_server.py ===
+function fetchAudio(text,voice){
+ if(!TTS_OK)return Promise.resolve(null);
+ return fetch(TTS_BASE+"/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:text,voice:voice||"duke"})})
+  .then(r=>{if(!r.ok)throw new Error("status "+r.status);return r.blob()})
+  .then(b=>new Audio(URL.createObjectURL(b)))
+  .catch(e=>{console.warn("TTS gagal:",e);return null})}
+async function aiAnswer(p){
+ let v=null;
+ if(AI_OK){try{
+  const r=await fetch(TTS_BASE+"/jawab",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nama:p.n,komentar:p.m})});
+  if(r.ok){const j=await r.json();if(j&&j.jawaban)v={no:j.tolak?1:0,r:[0,j.peran||"Warga Baru",j.emoji||"\u{1F642}"],line:j.jawaban}}
+ }catch(e){console.warn("AI gagal, pakai template:",e)}}
+ if(!v)v=judge(p);
+ v.audio=fetchAudio(v.line,"duke");
+ return v}
+function tunggu(a){return new Promise(res=>{if(a.readyState>=1)return res();a.onloadedmetadata=res;a.onerror=res;setTimeout(res,3000)})}
+async function speakV(v){
+ const a=await v.audio;
+ if(a){await tunggu(a);try{await a.play();console.log("suara: edge-tts");return (a.duration||0)*1000}catch(e){console.warn("Audio diblokir browser:",e)}}
+ browserSpeak(v.line);return 0}
+async function bacaKomentar(ca){
+ const a=await ca;
+ if(!a){await sleep(2800);return}
+ try{await a.play();await Promise.race([new Promise(res=>{a.onended=res}),sleep(10000)]);await sleep(300)}
+ catch(e){console.warn("Audio komentar diblokir:",e);await sleep(2800)}}
 // === Sambungan IndoFinity (WebSocket lokal) ===
 const WS_URL=new URLSearchParams(location.search).get("ws")||"ws://127.0.0.1:8766";
 const dbg=document.createElement("div");dbg.id="dbg";dbg.style.cssText="position:fixed;left:8px;top:8px;z-index:9;font:12px monospace;color:#fff;background:#000a;padding:3px 8px;border-radius:6px;pointer-events:none";document.body.appendChild(dbg);
