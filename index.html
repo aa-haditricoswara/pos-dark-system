@@ -20,6 +20,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #pass b{display:block;font-size:17px}
 #pass small{display:block;opacity:.8;font-size:13px}
 #stamp{margin-left:auto;font-weight:900;font-size:13px;color:#1f8a4c;border:2px solid #1f8a4c;border-radius:6px;padding:2px 6px;transform:rotate(-8deg);display:none}
+#sub:empty{visibility:hidden}
+#hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:40%;text-align:center;background:var(--sub);color:#fff;border-radius:99px;padding:8px 18px;font-size:clamp(13px,1.8vw,24px);font-weight:700;transition:opacity .3s}
+#hint.off{opacity:0}
 #stamp.on{display:block}#stamp.no{color:#d23a3a;border-color:#d23a3a}#buk{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) rotate(-8deg);font-size:72px;font-weight:900;color:#ffd36a;-webkit-text-stroke:3px #1b2340;display:none;pointer-events:none}#buk.on{display:block}
 #bottom{display:flex;flex-direction:column;gap:8px;pointer-events:auto;margin-bottom:6px}
 #sub{background:var(--sub);color:#fff;border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.35;min-height:22px;text-align:center}
@@ -36,12 +39,13 @@ body.live #form,body.live #tools{display:none}
 <body>
 <canvas id="c"></canvas><div id="buk">BUK!</div>
 <div id="ui">
+  <div id="hint">Ketik komentar untuk masuk antrean</div>
   <div>
     <div id="top"><span class="pill" id="q">Antrean: 0</span><span class="pill">Pos Darksystem</span></div>
     <div id="pass"><div id="face">🙂</div><div><b id="pn">-</b><small id="pr">-</small><small id="pl">-</small></div><span id="stamp">DITERIMA</span></div>
   </div>
   <div id="bottom">
-    <div id="sub">Ketik komentar di bawah untuk masuk antrean.</div>
+    <div id="sub"></div>
     <div id="tools"><input type="checkbox" id="vo" checked hidden><button id="dm" type="button">+5 antrean dummy</button><button id="jn" type="button">+ join dummy</button></div>
     <div id="form"><input id="nm" placeholder="Nama" maxlength="14"><input id="tx" placeholder="Aku mau jadi..." maxlength="80"><button id="go" type="button">Kirim</button></div>
   </div>
@@ -50,7 +54,7 @@ body.live #form,body.live #tools{display:none}
 <script>
 const $=id=>document.getElementById(id);
 if(location.hash==="#live"){document.body.classList.add("live");$("vo").checked=true}
-window.addComment=(n,m)=>add(n,m);
+window.addComment=(n,m,a)=>add(n,m,a);
 const cv=$("c"),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
 const S=new THREE.Scene();S.background=new THREE.Color(0x141a3a);S.fog=new THREE.Fog(0x141a3a,10,26);
 const C=new THREE.PerspectiveCamera(42,1,.1,60);C.position.set(0,2.3,7.6);C.lookAt(0,1.7,0);
@@ -107,26 +111,28 @@ function judge(p){const m=p.m,n=p.n,jm=m.match(/jadi\s+(.+)/i),j=(jm?jm[1]:m).re
  return{r:[0,"Ahli "+j.split(" ").slice(0,2).join(" "),"😎"],line:pick(GEN).replace(/{n}/g,n).replace(/{j}/g,j)}}
 async function punch(){const a=duke.user.aR;duke.rotation.y=-1.3;a.position.set(.5,1.3,.4);a.rotation.x=-1.5;await sleep(350);$("buk").classList.add("on");sfxPunch();$("sub").textContent="Duke meninju. Penonton terbang keluar kota.";fl=true;sfxWhoosh();await sleep(1000);fl=false;$("buk").classList.remove("on");duke.rotation.y=-.45;a.position.set(.5,1.1,0);a.rotation.x=0}
 function upd(){$("q").textContent="Antrean: "+Q.length}
-function add(n,m){if(!m.trim())return;Q.push({n:n.trim()||names[Math.random()*names.length|0],m:m.trim()});upd();if(!busy)next()}
+function add(n,m,a){if(!m.trim())return;Q.push({n:n.trim()||names[Math.random()*names.length|0],m:m.trim(),a:a||""});upd();if(!busy)next()}
+function setFace(a){const f=$("face");f.style.backgroundImage=a?"url("+JSON.stringify(a)+")":"";f.style.backgroundSize="cover";f.style.backgroundPosition="center";f.textContent=a?"":"❓"}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function type(s){return new Promise(async r=>{say=s;for(let i=0;i<=s.length;i++){$("sub").textContent=s.slice(0,i);await sleep(55)}r()})}
-async function next(){if(!Q.length){busy=false;$("sub").textContent="Antrean kosong. Ayo komentar!";return}
- busy=true;const p=Q.shift();upd();
+function type(s){return new Promise(async r=>{say=s;for(let i=0;i<=s.length;i++){$("sub").textContent=s.slice(0,i);await sleep(45)}r()})}
+async function next(){if(!Q.length){busy=false;say="";$("sub").textContent="";$("hint").classList.remove("off");return}
+ busy=true;$("hint").classList.add("off");const p=Q.shift();upd();
  ap.children[2].material.color.setHex(cols[Math.random()*cols.length|0]);
  $("pass").classList.remove("on");$("stamp").classList.remove("on");
  tx=-1.1;await sleep(2200);ap.rotation.y=.5;
- $("pn").textContent=p.n;$("pr").textContent="Alasan: “"+p.m+"”";$("pl").textContent="Menunggu pemeriksaan…";$("face").textContent="❓";$("pass").classList.add("on");
+ $("pn").textContent=p.n;$("pr").textContent="Alasan: “"+p.m+"”";$("pl").textContent="Menunggu pemeriksaan…";setFace(p.a);$("pass").classList.add("on");
  $("sub").textContent=p.n+": "+p.m;await sleep(2800);
  const v=judge(p);let r=v.r;
- $("pl").textContent=v.no?"Status: ditolak":"Peran: "+r[1];$("face").textContent=r[2];
+ $("pl").textContent=(v.no?"Status: ditolak":"Peran: "+r[1])+" "+r[2];if(!p.a)$("face").textContent=r[2];
  const line=v.line;
- if($("vo").checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(line);u.lang="id-ID";u.rate=.9;speechSynthesis.speak(u)}
+ if($("vo").checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(line);u.lang="id-ID";u.rate=1.15;const vs=speechSynthesis.getVoices().filter(x=>/^id/i.test(x.lang)),mv=vs.find(x=>/andika|ardi|rizki|pria|male/i.test(x.name)&&!/female|gadis|wanita/i.test(x.name));if(mv){u.voice=mv;u.pitch=.9}else{if(vs[0])u.voice=vs[0];u.pitch=.5}console.log("suara:",u.voice&&u.voice.name);speechSynthesis.speak(u)}
  await type(line);$("stamp").textContent=v.no?"DITOLAK":"DITERIMA";$("stamp").classList.toggle("no",!!v.no);$("stamp").classList.add("on");await sleep(v.no?500:120);if(v.no)await punch();
  if(!v.no){ap.rotation.y=1.3;tx=9;sfxWhoosh();await sleep(2200)}ap.position.set(-9,0,.9);ap.rotation.set(0,1.3,0);tx=-9;next()}
 $("go").onclick=()=>{add($("nm").value,$("tx").value);$("tx").value=""};
 $("tx").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
 $("dm").onclick=()=>{const d=["aku mau jadi tentara","aku mau jadi dokter","aku mau jadi koki","aku mau jadi penyanyi","aku mau jadi polisi","cuma lewat"];for(let i=0;i<5;i++)add(names[Math.random()*names.length|0],d[Math.random()*d.length|0])};
 // sfx sintetis (tanpa file)
+if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}
 const AC=window.AudioContext||window.webkitAudioContext;let ac;
 function A(){if(!ac)ac=new AC();if(ac.state==="suspended")ac.resume();return ac}
 addEventListener("pointerdown",()=>{try{A()}catch(e){}});
@@ -155,18 +161,20 @@ let T=0;
  duke.user.head.rotation.y=Math.sin(T*.5)*.12;
  R.render(S,C)})();
 // === Sambungan IndoFinity (WebSocket lokal) ===
-const WS_URL=new URLSearchParams(location.search).get("ws")||"ws://localhost:62024";
+const WS_URL=new URLSearchParams(location.search).get("ws")||"ws://127.0.0.1:8766";
 const dbg=document.createElement("div");dbg.id="dbg";dbg.style.cssText="position:fixed;left:8px;top:8px;z-index:9;font:12px monospace;color:#fff;background:#000a;padding:3px 8px;border-radius:6px;pointer-events:none";document.body.appendChild(dbg);
 if(location.hash==="#live")dbg.style.display="none";
+function pic(d){const u=d.user||{},pp=u.profilePicture;const p=d.profilePictureUrl||u.profilePictureUrl||(pp&&(Array.isArray(pp.url)?pp.url[0]:pp.url))||(u.avatarThumb&&u.avatarThumb.urlList&&u.avatarThumb.urlList[0])||(d.userDetails&&d.userDetails.profilePictureUrls&&d.userDetails.profilePictureUrls[0])||"";return typeof p==="string"&&/^https?:/.test(p)?p:""}
 function who(d){const u=d.user||{};return d.nickname||d.uniqueId||u.nickname||u.uniqueId||"Penonton"}
+const SKIP=new Set(["ikut bang","ikutan","ikut","ikt","ikut bg","hapus","hps","h","undo"]);
 function conn(){let w;try{w=new WebSocket(WS_URL)}catch(e){dbg.textContent="WS gagal";return setTimeout(conn,3000)}
  w.onopen=()=>dbg.textContent="IndoFinity: tersambung";
  w.onclose=()=>{dbg.textContent="IndoFinity: terputus, mencoba lagi…";setTimeout(conn,3000)};
  w.onerror=()=>{};
  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
-  const d=m.data||{};
-  if(m.event==="chat"){const t=d.comment||d.text||"";if(t)add(who(d),t)}
-  else if(m.event==="member"||m.event==="join"){addJoin(who(d))}
+  if(m&&m.event==="indofinity_raw"&&m.data)m=m.data;const d=m.data||{},ev=String(m.event||m.type||"").toLowerCase();
+  if(ev==="chat"){const t=d.comment||d.text||"";if(t&&t[0]!=="!"&&!SKIP.has(t.trim().toLowerCase()))add(who(d),t,pic(d))}
+  else if(ev==="member"||ev==="join"){if(!d.displayType||d.displayType==="live_room_enter_toast")addJoin(who(d))}
   console.log("IndoFinity:",m.event,d)}}
 conn();
 </script>
